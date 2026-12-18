@@ -1,5 +1,4 @@
 import runpod
-from runpod.serverless.utils import rp_upload
 import os
 import websocket
 import base64
@@ -147,7 +146,9 @@ def load_workflow(workflow_path):
 def handler(job):
     job_input = job.get("input", {})
 
-    logger.info(f"Received job input: {job_input}")
+    # Only the field names: the input holds the image and the prompt, which
+    # must not end up in the worker logs on Runpod.
+    logger.info(f"Received job with fields: {sorted(job_input)}")
     task_id = f"task_{uuid.uuid4()}"
 
     # 이미지 입력 처리 (image_path, image_url, image_base64 중 하나만 사용)

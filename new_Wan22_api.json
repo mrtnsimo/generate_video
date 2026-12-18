@@ -266,20 +266,16 @@
   "525": {
     "inputs": {
       "blocks_to_swap": 0,
-      "enable_cuda_optimization": true,
-      "enable_dram_optimization": true,
-      "auto_hardware_tuning": false,
-      "vram_threshold_percent": 90,
-      "num_cuda_streams": 6,
-      "bandwidth_target": 0.8,
-      "offload_txt_emb": false,
       "offload_img_emb": false,
+      "offload_txt_emb": false,
+      "use_non_blocking": false,
       "vace_blocks_to_swap": 0,
-      "debug_mode": false
+      "prefetch_blocks": 0,
+      "block_swap_debug": false
     },
-    "class_type": "WanVideoEnhancedBlockSwap",
+    "class_type": "WanVideoBlockSwap",
     "_meta": {
-      "title": "WanVideo Enhanced BlockSwap"
+      "title": "WanVideo BlockSwap"
     }
   },
   "540": {
