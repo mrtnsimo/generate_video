@@ -9,6 +9,7 @@ import urllib.request
 import urllib.parse
 import binascii # Base64 에러 처리를 위해 import
 import subprocess
+import shutil
 import time
 # 로깅 설정
 logging.basicConfig(level=logging.INFO)
@@ -16,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 
 server_address = os.getenv('SERVER_ADDRESS', '127.0.0.1')
+# 'sdpa' (any GPU) unless the endpoint sets ATTENTION_MODE=sageattn (Blackwell only).
+attention_mode = os.getenv('ATTENTION_MODE', 'sdpa')
 client_id = str(uuid.uuid4())
 def to_nearest_multiple_of_16(value):
     """주어진 값을 가장 가까운 16의 배수로 보정, 최소 16 보장"""
@@ -135,9 +138,27 @@ def get_videos(ws, prompt):
                 with open(video['fullpath'], 'rb') as f:
                     video_data = base64.b64encode(f.read()).decode('utf-8')
                 videos_output.append(video_data)
+                # The clip is returned in the response; keep no copy on the worker.
+                remove_quietly(video['fullpath'])
+                remove_quietly(os.path.splitext(video['fullpath'])[0] + '.png')
         output_videos[node_id] = videos_output
 
+    forget_history(prompt_id)
     return output_videos
+
+def remove_quietly(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+def forget_history(prompt_id):
+    """Drops this prompt (which holds the text prompt) from ComfyUI's in-memory history."""
+    try:
+        data = json.dumps({"delete": [prompt_id]}).encode('utf-8')
+        urllib.request.urlopen(urllib.request.Request(f"http://{server_address}:8188/history", data=data), timeout=10)
+    except Exception as e:
+        logger.warning(f"Could not clear ComfyUI history: {e}")
 
 def load_workflow(workflow_path):
     with open(workflow_path, 'r') as file:
@@ -145,32 +166,30 @@ def load_workflow(workflow_path):
 
 def handler(job):
     job_input = job.get("input", {})
+    task_id = f"task_{uuid.uuid4()}"
+    try:
+        return run_job(job_input, task_id)
+    finally:
+        # The input images were written here; keep nothing between jobs.
+        shutil.rmtree(task_id, ignore_errors=True)
+
+def run_job(job_input, task_id):
 
     # Only the field names: the input holds the image and the prompt, which
     # must not end up in the worker logs on Runpod.
     logger.info(f"Received job with fields: {sorted(job_input)}")
-    task_id = f"task_{uuid.uuid4()}"
 
-    # 이미지 입력 처리 (image_path, image_url, image_base64 중 하나만 사용)
-    image_path = None
-    if "image_path" in job_input:
-        image_path = process_input(job_input["image_path"], task_id, "input_image.jpg", "path")
-    elif "image_url" in job_input:
-        image_path = process_input(job_input["image_url"], task_id, "input_image.jpg", "url")
-    elif "image_base64" in job_input:
-        image_path = process_input(job_input["image_base64"], task_id, "input_image.jpg", "base64")
-    else:
-        # 기본값 사용
-        image_path = "/example_image.png"
-        logger.info("기본 이미지 파일을 사용합니다: /example_image.png")
+    # Images are accepted only as base64 in the request: the worker never
+    # fetches URLs or reads paths it is given.
+    for refused in ("image_path", "image_url", "end_image_path", "end_image_url"):
+        if refused in job_input:
+            return {"error": f"'{refused}' is not accepted; send the image as image_base64."}
+    if "image_base64" not in job_input:
+        return {"error": "image_base64 is required."}
+    image_path = process_input(job_input["image_base64"], task_id, "input_image.jpg", "base64")
 
-    # 엔드 이미지 입력 처리 (end_image_path, end_image_url, end_image_base64 중 하나만 사용)
     end_image_path_local = None
-    if "end_image_path" in job_input:
-        end_image_path_local = process_input(job_input["end_image_path"], task_id, "end_image.jpg", "path")
-    elif "end_image_url" in job_input:
-        end_image_path_local = process_input(job_input["end_image_url"], task_id, "end_image.jpg", "url")
-    elif "end_image_base64" in job_input:
+    if "end_image_base64" in job_input:
         end_image_path_local = process_input(job_input["end_image_base64"], task_id, "end_image.jpg", "base64")
     
     # LoRA 설정 확인 - 배열로 받아서 처리
@@ -187,6 +206,9 @@ def handler(job):
     logger.info(f"Using {'FLF2V' if end_image_path_local else 'single'} workflow with {lora_count} LoRA pairs")
     
     prompt = load_workflow(workflow_file)
+    for node in prompt.values():
+        if "attention_mode" in node.get("inputs", {}):
+            node["inputs"]["attention_mode"] = attention_mode
     
     length = job_input.get("length", 81)
     steps = job_input.get("steps", 10)

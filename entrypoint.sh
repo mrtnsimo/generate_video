@@ -3,9 +3,18 @@
 # Exit immediately if a command exits with a non-zero status.
 set -e
 
-# Start ComfyUI in the background
+# Start ComfyUI in the background, reachable only from inside this container
+# (the handler talks to it on 127.0.0.1).
+# SageAttention in the base image is built for Blackwell GPUs only
+# (TORCH_CUDA_ARCH_LIST=12.0), so it is used only when ATTENTION_MODE=sageattn
+# is set on the endpoint (with a Blackwell GPU). Otherwise PyTorch's own
+# attention (sdpa) is used, which runs on any GPU.
 echo "Starting ComfyUI in the background..."
-python /ComfyUI/main.py --listen --use-sage-attention &
+if [ "${ATTENTION_MODE:-sdpa}" = "sageattn" ]; then
+    python /ComfyUI/main.py --listen 127.0.0.1 --use-sage-attention &
+else
+    python /ComfyUI/main.py --listen 127.0.0.1 &
+fi
 
 # Wait for ComfyUI to be ready
 echo "Waiting for ComfyUI to be ready..."

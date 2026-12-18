@@ -1,3 +1,12 @@
+> **This fork (mrtnsimo/generate_video)** is a pinned, trimmed copy for private use:
+> base image pinned by digest; ComfyUI and node packs pinned by commit (only
+> KJNodes, VideoHelperSuite and WanVideoWrapper); model files pinned by revision
+> and SHA-256; ComfyUI listens on 127.0.0.1 only; the handler accepts images only
+> as `image_base64`, logs no prompts or images, and deletes inputs and outputs
+> after each job. Attention defaults to `sdpa` (any GPU); set the endpoint env
+> `ATTENTION_MODE=sageattn` only on Blackwell GPUs, as the base image's
+> SageAttention is built for those alone. See the Dockerfile header.
+
 # Wan2.2 Generate Video API Client
 [한국어 README 보기](README_kr.md)
 
