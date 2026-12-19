@@ -161,14 +161,62 @@ def forget_history(prompt_id):
         logger.warning(f"Could not clear ComfyUI history: {e}")
 
 LORA_DIR = "/ComfyUI/models/loras"
+LORA_LIST = "/loras.txt"
+
+def lora_list():
+    """{file name: (url, sha256)} from loras.txt."""
+    entries = {}
+    try:
+        with open(LORA_LIST, encoding="utf-8") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) == 3 and not parts[0].startswith("#"):
+                    url, digest, name = parts
+                    entries[name] = (url, digest.lower())
+    except OSError:
+        pass
+    return entries
+
+def fetch_lora(name, url, digest):
+    """Downloads one listed LoRA, checks its SHA-256, then moves it into place."""
+    import hashlib
+    from urllib.parse import urlparse
+    headers = {"User-Agent": "generate-video-worker"}
+    if urlparse(url).hostname in ("civitai.com", "www.civitai.com"):
+        token = os.getenv("CIVITAI_TOKEN", "").strip()
+        if not token:
+            raise ValueError("CIVITAI_TOKEN is not set on the endpoint, so Civitai LoRAs cannot be downloaded.")
+        headers["Authorization"] = f"Bearer {token}"
+    partial = os.path.join(LORA_DIR, f".{name}.part")
+    sha = hashlib.sha256()
+    started = time.time()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response, open(partial, "wb") as out:
+            while True:
+                chunk = response.read(1 << 20)
+                if not chunk:
+                    break
+                sha.update(chunk)
+                out.write(chunk)
+        if sha.hexdigest() != digest:
+            raise ValueError(f"LoRA '{name}' does not match its pinned SHA-256.")
+        os.replace(partial, os.path.join(LORA_DIR, name))
+    finally:
+        if os.path.exists(partial):
+            os.remove(partial)
+    logger.info(f"Fetched LoRA {name} in {time.time() - started:.0f} s")
 
 def lora_file(name):
-    """A LoRA file name from the request, only if that file is in the image."""
+    """A LoRA file name from the request: built in, or listed in loras.txt (fetched on first use)."""
     if not name:
         return None
     name = os.path.basename(str(name))
-    if not os.path.isfile(os.path.join(LORA_DIR, name)):
-        raise ValueError(f"LoRA '{name}' is not in this worker image.")
+    if os.path.isfile(os.path.join(LORA_DIR, name)):
+        return name
+    listed = lora_list().get(name)
+    if not listed:
+        raise ValueError(f"LoRA '{name}' is not in this worker image or its loras.txt.")
+    fetch_lora(name, *listed)
     return name
 
 def load_workflow(workflow_path):
