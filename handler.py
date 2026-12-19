@@ -7,6 +7,7 @@ import uuid
 import logging
 import urllib.request
 import urllib.parse
+import urllib.error
 import binascii # Base64 에러 처리를 위해 import
 import subprocess
 import shutil
@@ -188,22 +189,33 @@ def fetch_lora(name, url, digest):
             raise ValueError("CIVITAI_TOKEN is not set on the endpoint, so Civitai LoRAs cannot be downloaded.")
         headers["Authorization"] = f"Bearer {token}"
     partial = os.path.join(LORA_DIR, f".{name}.part")
-    sha = hashlib.sha256()
     started = time.time()
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response, open(partial, "wb") as out:
-            while True:
-                chunk = response.read(1 << 20)
-                if not chunk:
-                    break
-                sha.update(chunk)
-                out.write(chunk)
-        if sha.hexdigest() != digest:
-            raise ValueError(f"LoRA '{name}' does not match its pinned SHA-256.")
-        os.replace(partial, os.path.join(LORA_DIR, name))
-    finally:
-        if os.path.exists(partial):
-            os.remove(partial)
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        sha = hashlib.sha256()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response, open(partial, "wb") as out:
+                while True:
+                    chunk = response.read(1 << 20)
+                    if not chunk:
+                        break
+                    sha.update(chunk)
+                    out.write(chunk)
+            if sha.hexdigest() != digest:
+                raise ValueError(f"LoRA '{name}' does not match its pinned SHA-256.")
+            os.replace(partial, os.path.join(LORA_DIR, name))
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            # Server errors, rate limits and dropped connections are worth a retry;
+            # a 4xx other than 429 (missing file, no access) is not.
+            code = getattr(error, "code", None)
+            if attempt == attempts or (code is not None and code != 429 and code < 500):
+                raise RuntimeError(f"Could not download LoRA '{name}' after {attempt} attempt(s): {error}") from error
+            logger.warning(f"LoRA {name}: attempt {attempt} failed ({error}); retrying")
+            time.sleep(5 * attempt)
+        finally:
+            if os.path.exists(partial):
+                os.remove(partial)
     logger.info(f"Fetched LoRA {name} in {time.time() - started:.0f} s")
 
 def lora_file(name):

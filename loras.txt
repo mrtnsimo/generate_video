@@ -1,32 +1,37 @@
 # Extra LoRAs, one file per line:
 #   <download URL> <sha256> <file name>
 # Files are fetched into /ComfyUI/models/loras the first time a job asks for
-# them (Civitai needs a logged-in account, so the image build cannot fetch
-# them, and a key in this public repository would leak). The worker uses the
-# endpoint's CIVITAI_TOKEN for civitai.com URLs, checks the SHA-256 and keeps
-# the file for the rest of the worker's life. A job may only name files listed
-# here. Wan 2.2 I2V LoRAs come in high-noise / low-noise pairs. The voice-rp
-# plugin's loras.json names the pairs. Picked 2026-12-19 from Civitai's most
-# downloaded Wan 2.2 I2V-A14B LoRAs; Civitai model ids in the comments.
+# them, checked against the SHA-256 and kept for the rest of the worker's
+# life. A job may only name files listed here. Downloads are retried on
+# server errors and rate limits.
+#
+# Sources: copies on Hugging Face, each pinned to a commit and matched to the
+# SHA-256 of the original Civitai release, so the bytes are exactly those
+# files. Civitai itself was dropped as a source: it needs a key and failed
+# with 503s from Runpod. civitai.com URLs still work if CIVITAI_TOKEN is set
+# on the endpoint.
+#
+# Wan 2.2 I2V LoRAs come in high-noise / low-noise pairs. The voice-rp plugin's
+# loras.json names the pairs. Civitai model ids in the comments.
 
 # General NSFW v0.08a (1307155)
-https://civitai.com/api/download/models/2073605?fileId=1969798 34e2144d3cd65360f97d09ccbe03e1c39a096df6c9234af5fe3899d1b63cda39 NSFW-22-H-e8.safetensors
-https://civitai.com/api/download/models/2083303?fileId=1979213 d6b783742f4d5fd63a0223ae1d5bf64fc995a6b408480ac2a00528ae0d4146db NSFW-22-L-e8.safetensors
+https://huggingface.co/yeqiu168182/NSFW-22-H-e8/resolve/76cf34dbd7706be937348bcb1fde3690b462e953/NSFW-22-H-e8.safetensors 34e2144d3cd65360f97d09ccbe03e1c39a096df6c9234af5fe3899d1b63cda39 NSFW-22-H-e8.safetensors
+https://huggingface.co/yeqiu168182/NSFW-22-L-e8/resolve/a71ccacfdd49fd4e9137355180801f5b9aa02fbd/NSFW-22-L-e8.safetensors d6b783742f4d5fd63a0223ae1d5bf64fc995a6b408480ac2a00528ae0d4146db NSFW-22-L-e8.safetensors
 # DR34ML4Y All-In-One v2 (1811313)
-https://civitai.com/api/download/models/2553151?fileId=2441563 d9931756c202bd8d4946c0d163c1269231a6352b51bb4235f6a19894c9ad8c68 DR34ML4Y_I2V_14B_HIGH_V2.safetensors
-https://civitai.com/api/download/models/2553271?fileId=2441662 066ee4bfafb685c85f08174c8283cd11bc6d36f4845347f20d633ab44581601f DR34ML4Y_I2V_14B_LOW_V2.safetensors
+https://huggingface.co/DarkTwister1/DR34ML4Y_NSFW/resolve/33f73a5b9346d8a68ed65d1565a34215c4970f2b/DR34ML4Y_I2V_14B_HIGH_V2.safetensors d9931756c202bd8d4946c0d163c1269231a6352b51bb4235f6a19894c9ad8c68 DR34ML4Y_I2V_14B_HIGH_V2.safetensors
+https://huggingface.co/DarkTwister1/DR34ML4Y_NSFW/resolve/33f73a5b9346d8a68ed65d1565a34215c4970f2b/DR34ML4Y_I2V_14B_LOW_V2.safetensors 066ee4bfafb685c85f08174c8283cd11bc6d36f4845347f20d633ab44581601f DR34ML4Y_I2V_14B_LOW_V2.safetensors
 # POV Missionary v1.0 (1331682)
-https://civitai.com/api/download/models/2098405?fileId=1994044 58cb4a22b10c5dfcb43d631b97d36d6f9162f2fe6b1f5db141c7931e828527a4 wan2.2_i2v_highnoise_pov_missionary_v1.0.safetensors
-https://civitai.com/api/download/models/2098396?fileId=1993995 7adf32374c7b04724638155a274d38924bbab9386a134d466f034cb4af638540 wan2.2_i2v_lownoise_pov_missionary_v1.0.safetensors
+https://huggingface.co/wkmdkifrqwjrwevv/nsfw_wan22_models/resolve/c43a9c6df67a095c60c3780fac132a13d78ee814/loras/Nsfw/PovMissionary-H.safetensors 58cb4a22b10c5dfcb43d631b97d36d6f9162f2fe6b1f5db141c7931e828527a4 wan2.2_i2v_highnoise_pov_missionary_v1.0.safetensors
+https://huggingface.co/wangkanai/wan22-fp8-i2v-loras-nsfw/resolve/e0f9de40b259b94b2076a5b3a7dfab405aeccf84/loras/wan/wan22-action-missionary-pov-i2v-low.safetensors 7adf32374c7b04724638155a274d38924bbab9386a134d466f034cb4af638540 wan2.2_i2v_lownoise_pov_missionary_v1.0.safetensors
 # Cowgirl + reverse cowgirl v1 (1428098)
-https://civitai.com/api/download/models/2156392?fileId=2049798 e39e4567ed9b5793321313bf0d74dc1a5c65ae98ee479072e78a7aae91d02f8e wan22.r3v3rs3_c0wg1rl-14b-High-i2v_e70.safetensors
-https://civitai.com/api/download/models/2156435?fileId=2049795 445c3de529557c1299fdf043d1c804ae7138be56cf6a0e20537cee6bba7a8e02 wan22.r3v3rs3_c0wg1rl-14b-Low-i2v_e70.safetensors
+https://huggingface.co/biggiann91/NSFW.GENERAL.22/resolve/ba4338b78090baa6be031928078dc68ce2df0f09/wan22.r3v3rs3_c0wg1rl-14b-High-i2v_e70.safetensors e39e4567ed9b5793321313bf0d74dc1a5c65ae98ee479072e78a7aae91d02f8e wan22.r3v3rs3_c0wg1rl-14b-High-i2v_e70.safetensors
+https://huggingface.co/biggiann91/NSFW.GENERAL.22/resolve/ba4338b78090baa6be031928078dc68ce2df0f09/wan22.r3v3rs3_c0wg1rl-14b-Low-i2v_e70.safetensors 445c3de529557c1299fdf043d1c804ae7138be56cf6a0e20537cee6bba7a8e02 wan22.r3v3rs3_c0wg1rl-14b-Low-i2v_e70.safetensors
 # Deepthroat / blowjob v1.0 (1497390)
-https://civitai.com/api/download/models/2152516?fileId=2045841 f920a51f33e4cd9383de096ab9c7b942cda6a453bb2cd8e137cc8a527af25eb1 jfj-deepthroat-W22-I2V-HN.safetensors
-https://civitai.com/api/download/models/2152583?fileId=2045910 d66fde0fc9548a4ee217201c40285d50a3a0a1c32d8d76de86be1337aebac8d1 jfj-deepthroat-W22-I2V-LN.safetensors
+https://huggingface.co/biggiann91/NSFW.GENERAL.22/resolve/ba4338b78090baa6be031928078dc68ce2df0f09/jfj-deepthroat-W22-I2V-HN.safetensors f920a51f33e4cd9383de096ab9c7b942cda6a453bb2cd8e137cc8a527af25eb1 jfj-deepthroat-W22-I2V-HN.safetensors
+https://huggingface.co/biggiann91/NSFW.GENERAL.22/resolve/ba4338b78090baa6be031928078dc68ce2df0f09/jfj-deepthroat-W22-I2V-LN.safetensors d66fde0fc9548a4ee217201c40285d50a3a0a1c32d8d76de86be1337aebac8d1 jfj-deepthroat-W22-I2V-LN.safetensors
 # Sex from behind v2.1 (2227622)
-https://civitai.com/api/download/models/2545249?fileId=2433533 e487de313c3c08383efd2dbb2b71175d380761746a4809737e156b66a1916d32 sfbehind_v2.1_high_noise.safetensors
-https://civitai.com/api/download/models/2545246?fileId=2433527 6f6c74fda071424ea48813cb42b1556ae92e0fae37994a2184bd55b1f57c03a7 sfbehind_v2.1_low_noise.safetensors
+https://huggingface.co/fdrtyu/high_sexfrombehind/resolve/c5f87936a02f9e39315897b68c6d046aee34471f/sfbehind_v2.1_high_noise.safetensors e487de313c3c08383efd2dbb2b71175d380761746a4809737e156b66a1916d32 sfbehind_v2.1_high_noise.safetensors
+https://huggingface.co/profpeng/sexfrombehind/resolve/e968a5e5dd2af08020a602eb45dcfda000811aef/sfbehind_v2.1_low_noise.safetensors 6f6c74fda071424ea48813cb42b1556ae92e0fae37994a2184bd55b1f57c03a7 sfbehind_v2.1_low_noise.safetensors
 # Bouncing breasts (1343431)
-https://civitai.com/api/download/models/2191217?fileId=2084187 a4f4398031e9f39571310355f23e2d104c21143f517cf053e06d21f1c48d3d52 BounceHighWan2_2.safetensors
-https://civitai.com/api/download/models/2191270?fileId=2084219 3ba8320137ba7d99885624dc512d8e0ea02f24364eabbe31e803fec785339ecb BounceLowWan2_2.safetensors
+https://huggingface.co/biggiann91/NSFW.GENERAL.22/resolve/ba4338b78090baa6be031928078dc68ce2df0f09/BounceHighWan2_2.safetensors a4f4398031e9f39571310355f23e2d104c21143f517cf053e06d21f1c48d3d52 BounceHighWan2_2.safetensors
+https://huggingface.co/biggiann91/NSFW.GENERAL.22/resolve/ba4338b78090baa6be031928078dc68ce2df0f09/BounceLowWan2_2.safetensors 3ba8320137ba7d99885624dc512d8e0ea02f24364eabbe31e803fec785339ecb BounceLowWan2_2.safetensors
