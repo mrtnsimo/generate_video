@@ -86,6 +86,14 @@ RUN fetch-model Kijai/WanVideo_comfy db970e796849e821666934363910fc34a43c232a \
         1ab9a32cc2c740f6e39d80d367ce5dcc28db8c71b79b28670546b8973e9d75f9 \
         /ComfyUI/models/vae/Wan2_1_VAE_bf16.safetensors
 
+# Extra LoRAs, pinned by SHA-256 (see loras.txt).
+COPY loras.txt /loras.txt
+RUN grep -v '^[[:space:]]*\(#\|$\)' /loras.txt | while read -r url sum name; do \
+        case "$name" in */*|..*|"") echo "bad LoRA file name: $name"; exit 1 ;; esac; \
+        wget -q "$url" -O "/ComfyUI/models/loras/$name" && \
+        echo "$sum  /ComfyUI/models/loras/$name" | sha256sum -c - || exit 1; \
+    done
+
 COPY . .
 COPY extra_model_paths.yaml /ComfyUI/extra_model_paths.yaml
 RUN chmod +x /entrypoint.sh

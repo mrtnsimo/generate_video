@@ -160,6 +160,17 @@ def forget_history(prompt_id):
     except Exception as e:
         logger.warning(f"Could not clear ComfyUI history: {e}")
 
+LORA_DIR = "/ComfyUI/models/loras"
+
+def lora_file(name):
+    """A LoRA file name from the request, only if that file is in the image."""
+    if not name:
+        return None
+    name = os.path.basename(str(name))
+    if not os.path.isfile(os.path.join(LORA_DIR, name)):
+        raise ValueError(f"LoRA '{name}' is not in this worker image.")
+    return name
+
 def load_workflow(workflow_path):
     with open(workflow_path, 'r') as file:
         return json.load(file)
@@ -234,13 +245,32 @@ def run_job(job_input, task_id):
     prompt["498"]["inputs"]["context_overlap"] = job_input.get("context_overlap", 48)
     prompt["498"]["inputs"]["context_frames"] = length
 
-    # step 설정 적용
-    if "834" in prompt:
-        prompt["834"]["inputs"]["steps"] = steps
-        logger.info(f"Steps set to: {steps}")
-        lowsteps = int(steps*0.6)
-        prompt["829"]["inputs"]["step"] = lowsteps
-        logger.info(f"LowSteps set to: {lowsteps}")
+    # Steps and the high-noise pass. Upstream wrote these to nodes 834/829,
+    # which these workflows do not have, so every clip ran a fixed 8 steps.
+    # In these workflows node 569 is the total step count, 575 the step where
+    # the high-noise model hands over to the low-noise one, 570 the high-noise
+    # guidance schedule and 279 lora_0 the high-noise Lightning (speed-up)
+    # LoRA. The high-noise pass decides how much happens in the clip:
+    # Lightning at full strength and guidance 1 make clips nearly static.
+    total_steps = int(job_input.get("steps", 8))
+    total_steps = max(2, min(40, total_steps))
+    high_steps = int(job_input.get("high_steps", total_steps // 2))
+    high_steps = max(1, min(total_steps - 1, high_steps))
+    high_cfg = float(job_input.get("high_cfg", 2.0))
+    high_cfg = max(1.0, min(8.0, high_cfg))
+    high_lightning = float(job_input.get("high_lightning", 1.0))
+    high_lightning = max(0.0, min(2.0, high_lightning))
+    prompt["569"]["inputs"]["value"] = total_steps
+    prompt["575"]["inputs"]["value"] = high_steps
+    prompt["570"]["inputs"]["cfg_scale_start"] = high_cfg
+    prompt["570"]["inputs"]["cfg_scale_end"] = high_cfg
+    # Applies to the whole high-noise pass (upstream: only its first 1%).
+    prompt["570"]["inputs"]["end_percent"] = 1.0
+    if high_lightning == 0:
+        prompt["279"]["inputs"]["lora_0"] = "none"
+    else:
+        prompt["279"]["inputs"]["strength_0"] = high_lightning
+    logger.info(f"Steps {total_steps} (high-noise {high_steps}), high-noise cfg {high_cfg}, high-noise Lightning {high_lightning}")
 
     # 엔드 이미지가 있는 경우 617번 노드에 경로 적용 (FLF2V 전용)
     if end_image_path_local:
@@ -257,8 +287,8 @@ def run_job(job_input, task_id):
         # 입력받은 LoRA pairs 적용 (lora_1부터 시작)
         for i, lora_pair in enumerate(lora_pairs):
             if i < 4:  # 최대 4개까지만
-                lora_high = lora_pair.get("high")
-                lora_low = lora_pair.get("low")
+                lora_high = lora_file(lora_pair.get("high"))
+                lora_low = lora_file(lora_pair.get("low"))
                 lora_high_weight = lora_pair.get("high_weight", 1.0)
                 lora_low_weight = lora_pair.get("low_weight", 1.0)
                 

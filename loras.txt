@@ -1,0 +1,6 @@
+# Extra LoRAs built into the image, one file per line:
+#   <download URL> <sha256> <file name>
+# Files land in /ComfyUI/models/loras. Wan 2.2 I2V LoRAs come in pairs (one
+# for the high-noise model, one for the low-noise model): list both. The
+# voice-rp plugin's loras.json names the pairs; a job may only use files
+# listed here (the handler refuses others). Lines starting with # are ignored.
